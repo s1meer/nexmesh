@@ -1,0 +1,21 @@
+# NexMesh — Home Node Dependencies
+# Core (required)
+aiohttp>=3.9.0           # Real-time dashboard + WebSocket server
+requests>=2.31.0         # HTTP client for Ollama + APIs
+websockets>=12.0         # Mesh node communication
+
+# AI Providers (install the ones you use)
+# anthropic              # Claude API
+# openai                 # OpenAI API
+# google-genai           # Gemini API (new SDK)
+
+# Optional but recommended
+# zeroconf               # mDNS auto-discovery (pip install zeroconf)
+# psutil                 # System monitoring
+# pdfplumber             # PDF extraction
+# python-docx            # Word document creation
+
+# Voice (optional)
+# openai-whisper         # Local speech-to-text (Whisper)
+# sounddevice            # Audio capture
+# soundfile              # Audio file handling

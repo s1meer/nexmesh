@@ -1,0 +1,15 @@
+{
+  "mesh_port": 7879,
+  "dashboard_port": 7878,
+  "daily_budget_usd": 1.0,
+  "prefer_local": true,
+  "privacy_mode": false,
+  "ollama_url": "http://localhost:11434",
+  "ollama_model": "llama3.2",
+  "anthropic_api_key": "",
+  "openai_api_key": "",
+  "gemini_api_key": "",
+  "cloud_model": "",
+  "language": "en",
+  "user_name": ""
+}

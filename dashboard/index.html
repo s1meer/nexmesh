@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NexMesh — Distributed AI Nervous System</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0a0a0f;--surface:#12121a;--surface2:#1a1a25;--surface3:#222233;
+  --border:#2a2a3a;--text:#e0e0f0;--dim:#777799;--accent:#00ff88;
+  --edge:#00ff88;--home:#ffaa00;--cloud:#ff4466;--mesh:#4488ff;
+  --glow:0 0 20px rgba(0,255,136,.15);
+  --radius:10px;
+}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+.mono{font-family:'JetBrains Mono',monospace}
+
+/* Animated background grid */
+body::before{
+  content:'';position:fixed;inset:0;z-index:0;
+  background:radial-gradient(circle at 20% 30%,rgba(0,255,136,.03) 0%,transparent 50%),
+    radial-gradient(circle at 80% 70%,rgba(68,136,255,.03) 0%,transparent 50%),
+    linear-gradient(rgba(20,20,30,.9),rgba(10,10,15,.95));
+  pointer-events:none;
+}
+
+/* Layout */
+.app{position:relative;z-index:1;display:grid;grid-template-columns:260px 1fr 300px;grid-template-rows:56px 1fr;height:100vh}
+.topbar{grid-column:1/-1;display:flex;align-items:center;padding:0 20px;border-bottom:1px solid var(--border);background:var(--surface);gap:16px}
+.sidebar{border-right:1px solid var(--border);background:var(--surface);overflow-y:auto;padding:16px}
+.main{overflow-y:auto;padding:24px}
+.panel{border-left:1px solid var(--border);background:var(--surface);overflow-y:auto;padding:16px}
+
+/* Topbar */
+.logo{font-weight:700;font-size:18px;letter-spacing:-.5px}
+.logo span{color:var(--accent)}
+.topbar-stats{display:flex;gap:20px;margin-left:auto;font-size:12px}
+.topbar-stats .stat{display:flex;flex-direction:column;align-items:center}
+.topbar-stats .stat-val{font-weight:700;font-size:16px}
+.topbar-stats .stat-label{color:var(--dim);font-size:10px;text-transform:uppercase;letter-spacing:1px}
+.pulse{width:8px;height:8px;border-radius:50%;background:var(--accent);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(0,255,136,.4)}50%{opacity:.7;box-shadow:0 0 0 8px rgba(0,255,136,0)}}
+
+/* Sidebar — Nodes */
+.section-title{font-size:10px;text-transform:uppercase;letter-spacing:2px;color:var(--dim);margin-bottom:12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+.node-card{background:var(--surface2);border-radius:var(--radius);padding:12px;margin-bottom:8px;border:1px solid var(--border);transition:.2s;cursor:pointer}
+.node-card:hover{border-color:var(--accent);box-shadow:var(--glow)}
+.node-card.home-node{border-color:var(--home)}
+.node-header{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.node-dot{width:6px;height:6px;border-radius:50%}
+.node-dot.online{background:var(--edge)}
+.node-dot.offline{background:#555}
+.node-name{font-weight:600;font-size:13px}
+.node-type{font-size:10px;color:var(--dim);margin-left:auto;padding:2px 6px;background:var(--surface3);border-radius:4px}
+.node-meta{font-size:11px;color:var(--dim);display:flex;gap:12px}
+
+/* Main — Chat */
+.chat-area{display:flex;flex-direction:column;height:100%}
+.messages{flex:1;overflow-y:auto;padding-bottom:16px}
+.msg{margin-bottom:16px;display:flex;gap:12px;animation:fadeIn .3s}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.msg-avatar{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0}
+.msg-avatar.user{background:var(--surface3);color:var(--dim)}
+.msg-avatar.nex{background:linear-gradient(135deg,var(--accent),var(--mesh));color:var(--bg)}
+.msg-content{flex:1}
+.msg-text{font-size:14px;line-height:1.6;padding:10px 14px;border-radius:12px;max-width:90%}
+.msg.user .msg-text{background:var(--surface3);margin-left:auto}
+.msg.bot .msg-text{background:var(--surface2);border:1px solid var(--border)}
+.msg-meta{font-size:10px;color:var(--dim);margin-top:4px;display:flex;gap:8px}
+.route-badge{padding:1px 6px;border-radius:3px;font-weight:600;font-size:9px;text-transform:uppercase}
+.route-badge.edge{background:rgba(0,255,136,.15);color:var(--edge)}
+.route-badge.home{background:rgba(255,170,0,.15);color:var(--home)}
+.route-badge.cloud{background:rgba(255,68,102,.15);color:var(--cloud)}
+
+.chat-input-area{display:flex;gap:8px;padding-top:12px;border-top:1px solid var(--border)}
+.chat-input{flex:1;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:12px 16px;color:var(--text);font-size:14px;font-family:inherit;outline:none;transition:.2s}
+.chat-input:focus{border-color:var(--accent);box-shadow:var(--glow)}
+.chat-input::placeholder{color:var(--dim)}
+.btn{padding:10px 16px;border-radius:var(--radius);border:none;cursor:pointer;font-weight:600;font-size:13px;transition:.2s}
+.btn-primary{background:var(--accent);color:var(--bg)}
+.btn-primary:hover{filter:brightness(1.2)}
+.btn-ghost{background:transparent;border:1px solid var(--border);color:var(--dim)}
+.btn-ghost:hover{border-color:var(--accent);color:var(--accent)}
+
+/* Panel — Router Stats */
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}
+.stat-card{background:var(--surface2);border-radius:var(--radius);padding:12px;text-align:center;border:1px solid var(--border)}
+.stat-card .val{font-size:22px;font-weight:700}
+.stat-card .label{font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:1px;margin-top:2px}
+.stat-card.free .val{color:var(--edge)}
+.stat-card.cost .val{color:var(--cloud)}
+
+/* Route distribution bar */
+.route-bar{display:flex;height:24px;border-radius:6px;overflow:hidden;margin-bottom:16px;background:var(--surface3)}
+.route-bar div{display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;transition:.5s}
+.route-bar .bar-edge{background:var(--edge);color:var(--bg)}
+.route-bar .bar-home{background:var(--home);color:var(--bg)}
+.route-bar .bar-cloud{background:var(--cloud);color:#fff}
+
+/* Mesh topology visualization */
+.mesh-viz{position:relative;height:200px;margin-bottom:16px;background:var(--surface2);border-radius:var(--radius);border:1px solid var(--border);overflow:hidden}
+.mesh-viz canvas{width:100%;height:100%}
+
+/* Quick actions */
+.actions{display:flex;flex-direction:column;gap:6px}
+.action-btn{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;color:var(--text);font-size:12px;cursor:pointer;transition:.2s;text-align:left;font-family:inherit}
+.action-btn:hover{border-color:var(--accent);background:var(--surface3)}
+.action-btn .icon{margin-right:6px}
+
+/* Mobile */
+@media(max-width:900px){
+  .app{grid-template-columns:1fr;grid-template-rows:56px 1fr}
+  .sidebar,.panel{display:none}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Topbar -->
+  <div class="topbar">
+    <div class="pulse"></div>
+    <div class="logo">Nex<span>Mesh</span></div>
+    <div class="topbar-stats">
+      <div class="stat"><span class="stat-val" id="t-nodes">1</span><span class="stat-label">Nodes</span></div>
+      <div class="stat"><span class="stat-val" id="t-queries">0</span><span class="stat-label">Queries</span></div>
+      <div class="stat"><span class="stat-val" id="t-local">0%</span><span class="stat-label">Local</span></div>
+      <div class="stat"><span class="stat-val" id="t-cost">$0.00</span><span class="stat-label">Cost</span></div>
+    </div>
+  </div>
+
+  <!-- Sidebar — Nodes -->
+  <div class="sidebar">
+    <div class="section-title">Mesh Nodes</div>
+    <div id="nodes-list">
+      <div class="node-card home-node">
+        <div class="node-header">
+          <div class="node-dot online"></div>
+          <div class="node-name">Home</div>
+          <div class="node-type">HOME</div>
+        </div>
+        <div class="node-meta">
+          <span>🖥️ This machine</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-title" style="margin-top:24px">Quick Actions</div>
+    <div class="actions">
+      <button class="action-btn" onclick="sendChat('what time is it')"><span class="icon">⏰</span>Time (edge)</button>
+      <button class="action-btn" onclick="sendChat('open chrome')"><span class="icon">🌐</span>Open Chrome (home)</button>
+      <button class="action-btn" onclick="sendChat('take a screenshot')"><span class="icon">📸</span>Screenshot (home)</button>
+      <button class="action-btn" onclick="sendChat('status')"><span class="icon">📊</span>Mesh Status</button>
+      <button class="action-btn" onclick="sendChat('write a haiku about distributed AI')"><span class="icon">☁️</span>Write Haiku (cloud)</button>
+      <button class="action-btn" onclick="sendChat('calculate 847 * 23')"><span class="icon">🧮</span>Math (edge)</button>
+    </div>
+
+    <div class="section-title" style="margin-top:24px">Route Legend</div>
+    <div style="font-size:12px;display:flex;flex-direction:column;gap:4px">
+      <div><span style="color:var(--edge)">● EDGE</span> — instant, free, offline</div>
+      <div><span style="color:var(--home)">● HOME</span> — local LLM, free</div>
+      <div><span style="color:var(--cloud)">● CLOUD</span> — API, costs money</div>
+    </div>
+  </div>
+
+  <!-- Main — Chat -->
+  <div class="main">
+    <div class="chat-area">
+      <div class="messages" id="messages">
+        <div class="msg bot">
+          <div class="msg-avatar nex">N</div>
+          <div class="msg-content">
+            <div class="msg-text">Hey! NexMesh is online. I'm routing your queries across edge nodes, your desktop, and the cloud — automatically picking the fastest, cheapest path. Try saying something!</div>
+            <div class="msg-meta">
+              <span class="route-badge edge">EDGE</span>
+              <span>0ms</span>
+              <span>free</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="chat-input-area">
+        <input class="chat-input" id="chat-input" placeholder="Ask anything... (routed automatically)" 
+               onkeydown="if(event.key==='Enter')sendFromInput()">
+        <button class="btn btn-ghost" onclick="toggleVoice()" id="voice-btn" title="Voice input (Web Speech API)">🎙️</button>
+        <button class="btn btn-primary" onclick="sendFromInput()">Send</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Panel — Stats -->
+  <div class="panel">
+    <div class="section-title">Intelligence Router</div>
+    <div class="stat-grid">
+      <div class="stat-card free"><div class="val" id="s-edge">0</div><div class="label">Edge</div></div>
+      <div class="stat-card free"><div class="val" id="s-home">0</div><div class="label">Home</div></div>
+      <div class="stat-card cost"><div class="val" id="s-cloud">0</div><div class="label">Cloud</div></div>
+      <div class="stat-card"><div class="val" id="s-saved">$0</div><div class="label">Saved</div></div>
+    </div>
+
+    <div class="section-title">Route Distribution</div>
+    <div class="route-bar" id="route-bar">
+      <div class="bar-edge" style="width:60%">60%</div>
+      <div class="bar-home" style="width:30%">30%</div>
+      <div class="bar-cloud" style="width:10%">10%</div>
+    </div>
+
+    <div class="section-title">Mesh Topology</div>
+    <div class="mesh-viz"><canvas id="mesh-canvas"></canvas></div>
+
+    <div class="section-title">Budget</div>
+    <div style="margin-bottom:16px">
+      <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px">
+        <span>Spent today</span>
+        <span id="budget-spent" class="mono">$0.0000</span>
+      </div>
+      <div style="height:6px;background:var(--surface3);border-radius:3px;overflow:hidden">
+        <div id="budget-bar" style="height:100%;width:5%;background:var(--accent);border-radius:3px;transition:.5s"></div>
+      </div>
+      <div style="text-align:right;font-size:10px;color:var(--dim);margin-top:2px">of $<span id="budget-limit">1.00</span>/day</div>
+    </div>
+
+    <div class="section-title">System</div>
+    <div style="font-size:12px;display:flex;flex-direction:column;gap:6px">
+      <div style="display:flex;justify-content:space-between"><span class="dim">Ollama</span><span id="sys-ollama">checking...</span></div>
+      <div style="display:flex;justify-content:space-between"><span class="dim">Privacy</span><span id="sys-privacy">OFF</span></div>
+      <div style="display:flex;justify-content:space-between"><span class="dim">Uptime</span><span id="sys-uptime">0h</span></div>
+      <div style="display:flex;justify-content:space-between"><span class="dim">WebSocket</span><span id="sys-ws">disconnected</span></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// State
+let ws = null;
+let stats = {edge:0, home:0, cloud:0, total:0};
+let isListening = false;
+
+// WebSocket
+function connectWS() {
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  ws = new WebSocket(`${proto}//${location.host}/ws`);
+  ws.onopen = () => {
+    document.getElementById('sys-ws').textContent = '✅ connected';
+    document.getElementById('sys-ws').style.color = 'var(--edge)';
+  };
+  ws.onmessage = (e) => {
+    const data = JSON.parse(e.data);
+    if (data.type === 'response' || data.type === 'command_result') {
+      addMessage('bot', data.text, data.route, data.latency_ms, data.cost);
+      updateStats(data.route);
+    } else if (data.type === 'status_update') {
+      updateDashboard(data);
+    }
+  };
+  ws.onclose = () => {
+    document.getElementById('sys-ws').textContent = '❌ disconnected';
+    document.getElementById('sys-ws').style.color = 'var(--cloud)';
+    setTimeout(connectWS, 3000);
+  };
+}
+
+function sendChat(text) {
+  if (!text.trim()) return;
+  addMessage('user', text);
+  
+  if (ws && ws.readyState === 1) {
+    ws.send(JSON.stringify({type: 'chat', text}));
+  } else {
+    // Fallback to REST
+    fetch('/api/chat', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({text})
+    }).then(r => r.json()).then(data => {
+      addMessage('bot', data.text, data.route, data.latency_ms, data.cost);
+      updateStats(data.route);
+    }).catch(() => {
+      addMessage('bot', 'Connection lost. Trying to reconnect...', 'error', 0, 0);
+    });
+  }
+}
+
+function sendFromInput() {
+  const input = document.getElementById('chat-input');
+  sendChat(input.value);
+  input.value = '';
+}
+
+function addMessage(type, text, route='', latency=0, cost=0) {
+  const div = document.createElement('div');
+  div.className = `msg ${type === 'user' ? 'user' : 'bot'}`;
+  
+  const avatar = type === 'user' ? '👤' : 'N';
+  const avatarClass = type === 'user' ? 'user' : 'nex';
+  
+  let meta = '';
+  if (type !== 'user' && route) {
+    const costStr = cost > 0 ? `$${cost.toFixed(4)}` : 'free';
+    meta = `<div class="msg-meta">
+      <span class="route-badge ${route}">${route.toUpperCase()}</span>
+      <span>${Math.round(latency)}ms</span>
+      <span>${costStr}</span>
+    </div>`;
+  }
+  
+  div.innerHTML = `
+    <div class="msg-avatar ${avatarClass}">${avatar}</div>
+    <div class="msg-content">
+      <div class="msg-text">${escapeHtml(text)}</div>
+      ${meta}
+    </div>`;
+  
+  document.getElementById('messages').appendChild(div);
+  div.scrollIntoView({behavior:'smooth'});
+}
+
+function escapeHtml(s) {
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+function updateStats(route) {
+  if (route in stats) stats[route]++;
+  stats.total++;
+  
+  document.getElementById('s-edge').textContent = stats.edge;
+  document.getElementById('s-home').textContent = stats.home;
+  document.getElementById('s-cloud').textContent = stats.cloud;
+  document.getElementById('t-queries').textContent = stats.total;
+  
+  const localPct = stats.total ? Math.round((stats.edge + stats.home) / stats.total * 100) : 0;
+  document.getElementById('t-local').textContent = localPct + '%';
+  
+  // Route bar
+  const bar = document.getElementById('route-bar');
+  const e = stats.total ? (stats.edge/stats.total*100) : 33;
+  const h = stats.total ? (stats.home/stats.total*100) : 33;
+  const c = stats.total ? (stats.cloud/stats.total*100) : 34;
+  bar.innerHTML = `
+    <div class="bar-edge" style="width:${Math.max(e,5)}%">${Math.round(e)}%</div>
+    <div class="bar-home" style="width:${Math.max(h,5)}%">${Math.round(h)}%</div>
+    <div class="bar-cloud" style="width:${Math.max(c,5)}%">${Math.round(c)}%</div>`;
+}
+
+function updateDashboard(data) {
+  if (data.mesh) {
+    const s = data.mesh.stats;
+    document.getElementById('t-nodes').textContent = s.online_nodes + '/' + s.total_nodes;
+    document.getElementById('t-cost').textContent = '$' + s.cost_today.toFixed(2);
+    document.getElementById('sys-uptime').textContent = s.uptime_hours.toFixed(1) + 'h';
+    
+    // Update nodes list
+    updateNodesList(data.mesh.nodes);
+  }
+  if (data.router) {
+    const r = data.router;
+    document.getElementById('s-saved').textContent = '$' + r.money_saved_usd.toFixed(2);
+    document.getElementById('sys-ollama').textContent = r.ollama_available ? '✅ ready' : '❌ offline';
+    document.getElementById('sys-ollama').style.color = r.ollama_available ? 'var(--edge)' : 'var(--cloud)';
+    document.getElementById('sys-privacy').textContent = r.privacy_mode ? '🔒 ON' : '🔓 OFF';
+    document.getElementById('budget-spent').textContent = '$' + r.budget_spent_usd.toFixed(4);
+    const pct = r.budget_remaining_usd > 0 ? (r.budget_spent_usd / (r.budget_spent_usd + r.budget_remaining_usd) * 100) : 100;
+    document.getElementById('budget-bar').style.width = Math.max(pct, 2) + '%';
+    document.getElementById('budget-bar').style.background = pct > 80 ? 'var(--cloud)' : 'var(--accent)';
+  }
+}
+
+function updateNodesList(nodes) {
+  const container = document.getElementById('nodes-list');
+  container.innerHTML = '';
+  for (const n of nodes) {
+    const isHome = n.type === 'home';
+    const online = n.status === 'online';
+    container.innerHTML += `
+      <div class="node-card ${isHome ? 'home-node' : ''}">
+        <div class="node-header">
+          <div class="node-dot ${online ? 'online' : 'offline'}"></div>
+          <div class="node-name">${n.name}</div>
+          <div class="node-type">${n.type.toUpperCase()}</div>
+        </div>
+        <div class="node-meta">
+          <span>📍 ${n.location}</span>
+          ${n.ram_mb ? `<span>💾 ${n.ram_mb.toFixed(0)}MB</span>` : ''}
+          ${n.latency_ms ? `<span>⚡ ${n.latency_ms.toFixed(0)}ms</span>` : ''}
+        </div>
+      </div>`;
+  }
+}
+
+// Mesh topology canvas
+function drawMesh() {
+  const canvas = document.getElementById('mesh-canvas');
+  const ctx = canvas.getContext('2d');
+  canvas.width = canvas.offsetWidth * 2;
+  canvas.height = canvas.offsetHeight * 2;
+  ctx.scale(2, 2);
+  const w = canvas.offsetWidth, h = canvas.offsetHeight;
+  
+  ctx.clearRect(0, 0, w, h);
+  
+  // Home node (center)
+  const cx = w/2, cy = h/2;
+  
+  // Draw connection lines
+  const edgeNodes = [{x:40,y:30,name:'Kitchen'},{x:w-40,y:30,name:'Bedroom'},{x:40,y:h-30,name:'Office'},{x:w-40,y:h-30,name:'Door'}];
+  
+  for (const en of edgeNodes) {
+    // Connection line
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(en.x, en.y);
+    ctx.strokeStyle = 'rgba(0,255,136,0.15)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    
+    // Edge node
+    ctx.beginPath();
+    ctx.arc(en.x, en.y, 8, 0, Math.PI*2);
+    ctx.fillStyle = 'rgba(0,255,136,0.3)';
+    ctx.fill();
+    ctx.strokeStyle = '#00ff88';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    
+    ctx.fillStyle = '#777799';
+    ctx.font = '9px DM Sans';
+    ctx.textAlign = 'center';
+    ctx.fillText(en.name, en.x, en.y + 18);
+  }
+  
+  // Cloud (top)
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.lineTo(cx, 10);
+  ctx.strokeStyle = 'rgba(255,68,102,0.15)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4,4]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  
+  ctx.fillStyle = 'rgba(255,68,102,0.3)';
+  ctx.beginPath();
+  ctx.arc(cx, 12, 8, 0, Math.PI*2);
+  ctx.fill();
+  ctx.font = '9px DM Sans';
+  ctx.fillStyle = '#777799';
+  ctx.textAlign = 'center';
+  ctx.fillText('Cloud', cx, 28);
+  
+  // Home node (center, larger)
+  ctx.beginPath();
+  ctx.arc(cx, cy, 16, 0, Math.PI*2);
+  ctx.fillStyle = 'rgba(255,170,0,0.3)';
+  ctx.fill();
+  ctx.strokeStyle = '#ffaa00';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  
+  ctx.fillStyle = '#ffaa00';
+  ctx.font = 'bold 10px DM Sans';
+  ctx.fillText('HOME', cx, cy+4);
+}
+
+// Voice (Web Speech API)
+let recognition = null;
+function toggleVoice() {
+  if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+    addMessage('bot', 'Web Speech API not supported in this browser. Use Chrome.', 'error');
+    return;
+  }
+  
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  
+  if (isListening) {
+    recognition.stop();
+    isListening = false;
+    document.getElementById('voice-btn').textContent = '🎙️';
+    return;
+  }
+  
+  recognition = new SpeechRecognition();
+  recognition.lang = 'en-US';
+  recognition.continuous = false;
+  recognition.interimResults = false;
+  
+  recognition.onresult = (e) => {
+    const text = e.results[0][0].transcript;
+    sendChat(text);
+    isListening = false;
+    document.getElementById('voice-btn').textContent = '🎙️';
+  };
+  
+  recognition.onerror = () => {
+    isListening = false;
+    document.getElementById('voice-btn').textContent = '🎙️';
+  };
+  
+  recognition.start();
+  isListening = true;
+  document.getElementById('voice-btn').textContent = '🔴';
+}
+
+// Init
+window.addEventListener('load', () => {
+  connectWS();
+  drawMesh();
+  window.addEventListener('resize', drawMesh);
+});
+</script>
+</body>
+</html>
